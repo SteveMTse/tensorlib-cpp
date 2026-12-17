@@ -1,11 +1,14 @@
-# Tensor — prebuilt releases
+# TensorLib — header-only C++ tensor, autodiff and neural-network library with CUDA
 
-Downloads for **Tensor**, a header-only C++20 library for NumPy-style n-dimensional arrays,
+Prebuilt packages, tutorial and benchmarks for **TensorLib** (Tensor), a header-only C++20 library for NumPy-style n-dimensional arrays,
 `numpy.linalg`, FFTs, reverse-mode automatic differentiation, PyTorch-style layers and optimizers,
 and an optional NVIDIA GPU backend (cuBLAS).
 
-This repository holds only the built packages. Get them from the
-[Releases page](https://github.com/SteveMTse/Tensor-releases/releases/latest).
+This repository holds the built packages and their documentation:
+
+- **Downloads:** the [Releases page](https://github.com/SteveMTse/tensorlib-cpp/releases/latest)
+- **[Tutorial](TUTORIAL.md):** an installation guide, then the whole API with examples ([example sources](examples/))
+- **[Benchmark paper](paper/Tensor_benchmark.pdf):** accuracy and speed against PyTorch, NumPy and SciPy on a Xeon CPU, an NVIDIA A100 and an RTX 4090, plus two language models trained with the library
 
 | Download | For |
 |---|---|
@@ -76,7 +79,8 @@ g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.1.0-headers/inc
 
 Include the headers from only one `.cpp` file per program. A few functions are not `inline`, so including them from two files gives duplicate symbols.
 
-The full installation guide, with troubleshooting, is `share/doc/tensorlib/TUTORIAL.md` inside either zip.
+Building a GPU backend yourself (Linux, AMD, Apple, other CUDA versions) and troubleshooting: see the
+[installation guide](TUTORIAL.md#installation-guide).
 
 ## License
 
