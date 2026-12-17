@@ -382,7 +382,7 @@ int main() {
         check(sub.indices() == data::Indices({ 4, 0 }) && &sub.dataset() == &ds, "Subset indices / dataset");
 
         // ConcatDataset: datasets one after another (fields must have the same shapes)
-        data::TensorDataset a(std::vector<TensorXd>{ np::array({ 1, 2 }, { 2, 1 }) });     // a single field
+        data::TensorDataset a(np::array({ 1, 2 }, { 2, 1 }));                              // a single field
         data::TensorDataset c(std::vector<TensorXd>{ np::array({ 3, 4, 5 }, { 3, 1 }) });
         data::ConcatDataset cat{ a, c };                         // or ConcatDataset({&a, &c})
         data::ConcatDataset cat2(std::vector<const data::Dataset *>{ &a, &c });
@@ -442,6 +442,10 @@ int main() {
 
         // batch size 4, no shuffle: batches of 4, 4, 2
         data::DataLoader plain(ds, 4);
+        // batch(i) reads the current epoch's order, so it needs an epoch first
+        bool threw = false;
+        try { (void)plain.batch(0); } catch (const std::logic_error &) { threw = true; }
+        check(threw, "DataLoader::batch before begin() throws std::logic_error");
         check(plain.size() == 3 && plain.batch_size() == 4 && plain.num_samples() == 10 && plain.num_workers() == 0,
               "DataLoader sizes");
         std::vector<double> seen;
@@ -449,6 +453,9 @@ int main() {
         check(near_vec(seen, y.vec_data()), "DataLoader in order without shuffle");
         data::Batch b2 = plain.batch(2);                         // positions 8.. of this epoch's order
         check(near_vec(b2[1].vec_data(), { 8, 9 }) && plain.order().size() == 10, "DataLoader::batch / order");
+        threw = false;
+        try { (void)plain.batch(3); } catch (const std::out_of_range &) { threw = true; }
+        check(threw, "DataLoader::batch past the last batch throws std::out_of_range");
 
         // drop_last and the explicit iterator
         data::DataLoader dropping(ds, 4, false, true);

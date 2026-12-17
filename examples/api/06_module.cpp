@@ -229,6 +229,10 @@ int main() {
         c.load(path);
         std::filesystem::remove(path);
         check(close(a(x).value(), c(x).value()) && c.block.counter.item() == 3.0, "save / load round trip");
+        // load throws, like load_state_dict, instead of aborting
+        threw = false;
+        try { c.load(tmp_path("tensor_api_06_no_such_file.ckpt")); } catch (const std::runtime_error &) { threw = true; }
+        check(threw, "load of a missing file throws std::runtime_error");
     }
 
     // =========================================================================================
@@ -565,6 +569,12 @@ int main() {
               "Embedding lookup");
         check(close(emb.forward(Variable(idx)).value(), e.value()) && close(emb(Variable(idx)).value(), e.value()),
               "Embedding: forward(Variable) == operator()(TensorXd)");
+        // the TensorXd overload runs hooks too, like every other call of a module
+        int emb_calls = 0;
+        auto eh = emb.register_forward_hook([&](nn::Module &, const Variable &, const Variable &) { emb_calls++; });
+        emb(idx); emb(Variable(idx));
+        eh.remove();
+        check(emb_calls == 2, "Embedding: forward hooks run for TensorXd and Variable input");
         ag::sum(e).backward();
         // row 1 is looked up twice, rows 0 and 3 once, rows 2 and 4 never
         check(emb.weight.grad().at(1, 0) == 2 && emb.weight.grad().at(3, 2) == 1 && emb.weight.grad().at(4, 1) == 0 &&

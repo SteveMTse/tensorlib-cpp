@@ -101,7 +101,11 @@ int main() {
     check(f.grad(x) == 4.0 && f.grad(y) == 3.0, "grad(leaf)");
     check(f.grad(y.ID()) == 3.0 && f.grad(size_t(100000)) == 0.0, "grad(id); unknown IDs give 0");
     check(f.get_grad().size() == Double::ID_POOL, "get_grad() has one entry per leaf so far");
-    check(c.ID() == 0 && f.grad(c) == f.grad(size_t(0)), "grad(non-leaf) reads entry 0: pass leaves only");
+    // grad(v) needs a leaf: anything else (a constant, the result of an operation) throws
+    check(x.is_leaf() && !f.is_leaf() && !c.is_leaf(), "is_leaf()");
+    bool threw = false;
+    try { (void)f.grad(c); } catch (const std::invalid_argument &) { threw = true; }
+    check(threw, "grad(non-leaf) throws std::invalid_argument");
 
     // set_grad: seed the tangent by hand. On a variable, setting d(u)/dx = 10 gives directional derivatives.
     Double u = x;                          // a copy of x (still a variable)
@@ -110,10 +114,17 @@ int main() {
     u.set_grad(seed);
     Double u2 = u * u;                     // d(u^2) = 2u du = 2*3*10
     check(u2.grad(x) == 60.0, "set_grad seeds the tangent");
+    // set_grad on a constant makes it a variable with that tangent
+    Double k = 2.0;
+    k.set_grad(seed);
+    check(k.is_variable() && (k * k).grad(x) == 40.0, "set_grad on a constant");
 
-    // no_gradient(): a flag set by the (value, no_grad) constructor. It is only stored (see report).
+    // no_grad: such a value acts as a constant in every operation (its gradient is not carried on)
     Double ng(1.0, true), g_default(1.0);
     check(ng.no_gradient() && !g_default.no_gradient(), "no_gradient() reports the constructor flag");
+    Double xd = x;                         // a copy of the leaf x ...
+    xd.set_no_grad(true);                  // ... detached
+    check(xd.no_gradient() && (xd * y).grad(x) == 0.0 && (xd * y).grad(y) == 3.0, "set_no_grad(true) detaches");
 
     // set_variable(false) turns a value back into a constant and drops its gradient.
     Double x_const = x;
@@ -328,6 +339,7 @@ int main() {
         check(approx(s.softplus(2.0).val(), log1p(exp(0.6)) / 2) && approx(s.softplus(2.0).grad(s), sigm(0.6)),
             "softplus(beta = 2)");
         check(approx(VariableMath::softplus(s).val(), softplus_d(0.3)), "VariableMath::softplus default beta");
+        check(VariableMath::softplus(leaf(5.0), 1.0, 4.0).val() == 5.0, "VariableMath::softplus threshold");
         Double big = leaf(25.0);   // beta * x above the threshold (20): linear, softplus(x) = x
         check(big.softplus(1.0, 20.0).val() == 25.0 && big.softplus(1.0, 20.0).grad(big) == 1.0,
             "softplus threshold");

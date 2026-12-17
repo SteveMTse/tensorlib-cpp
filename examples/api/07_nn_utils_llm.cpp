@@ -254,7 +254,7 @@ int main() {
 
         // old spectral_norm and its removal: the weight keeps its normalized value
         nn::Linear sl(6, 5);
-        nn::utils::spectral_norm(sl);
+        nn::utils::spectral_norm(sl, "weight", 1, 1e-12, 0);   // (name, n_power_iterations, eps, dim), as in torch
         for (int i = 0 ; i < 30 ; i++) sl(Variable(np::ones({1, 6})));   // more power iterations
         TensorXd wn = sl.weight.value();
         nn::utils::remove_spectral_norm(sl);
@@ -267,6 +267,13 @@ int main() {
         auto zl = nn::utils::skip_init<nn::Linear>(8, 4);
         auto zb = nn::utils::skip_init<nn::BatchNorm>(4);
         check(np::sum(np::abs(zl->weight.value())).item() == 0 && close(zb->weight.value(), np::ones({4})), "skip_init");
+        // every random initializer honours skip_init, trunc_normal included
+        struct TruncInit : nn::Module {
+            Variable & w;
+            TruncInit() : w(register_parameter("w", nn::init::trunc_normal({4, 4}, 0.0, 1.0, -2.0, 2.0))) {}
+        };
+        auto zt = nn::utils::skip_init<TruncInit>();
+        check(np::sum(np::abs(zt->w.value())).item() == 0, "skip_init: trunc_normal gives zeros too");
         nn::Linear normal(8, 4);   // initialization is back to normal afterwards
         check(np::sum(np::abs(normal.weight.value())).item() > 0, "skip_init restores initialization");
     }
@@ -554,7 +561,7 @@ int main() {
         // spectral_norm: largest singular value of the weight becomes 1
         nn::Linear sn(8, 5);
         PZ::spectral_norm(sn);
-        for (int i = 0 ; i < 20 ; i++) sn(Variable(np::ones({1, 8})));   // one power iteration per training call
+        for (int i = 0 ; i < 100 ; i++) sn(Variable(np::ones({1, 8})));   // one power iteration per training call
         auto [U, S, Vt] = np::linalg::svd(sn.weight.value());
         printf("spectral_norm: top singular value %.8f\n", S.vec_data()[0]);
         check(std::abs(S.vec_data()[0] - 1.0) < 1e-6, "spectral_norm sigma_max = 1");

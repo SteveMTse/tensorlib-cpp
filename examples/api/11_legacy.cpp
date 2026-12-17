@@ -16,12 +16,6 @@
 */
 #include "tensorlib.hpp"
 
-// Workaround for a library issue: Layers::Backward::max_pool_reshape (functions.hpp) compares two
-// non-const TensorXd with ==, and Tensor::operator== is a non-const member. In C++20 the reversed
-// candidate (b == a) is then equally good, so MSVC rejects the call (error C2666) and GCC warns.
-// This overload binds both operands exactly and forwards to the member, so the call is unambiguous.
-inline TensorXd operator==(TensorXd & a, TensorXd & b) { return a.operator==(static_cast<const TensorXd &>(b)); }
-
 #include "functions.hpp"
 #include "layers.hpp"
 #include "network.hpp"
@@ -194,7 +188,7 @@ int main() {
         report("affine dx", ex); report("affine dw", ew); report("affine db", eb);
         check(ex < 1e-7 && ew < 1e-7 && eb < 1e-7, "affine backward");
         check(dx.shape() == x.shape() && dw.shape() == w.shape(), "affine gradient shapes");
-        printf("  note: db has shape (%d, %d) while b has shape (%d)\n", db.shape()[0], db.shape()[1], b.shape()[0]);
+        check(db.shape() == b.shape(), "affine db has the shape of b");
 
         // relu
         TensorXd r(3, 4), dr(3, 4), drx;
@@ -325,8 +319,12 @@ int main() {
         Layers::Backward::dropout(dout, p, cache, dx);
         int k = 0;
         while (mask.vec_data()[k] == 0.0) k++;   // first kept unit
-        printf("  note: forward keeps kept units unscaled (out/x = %.4f) but backward scales them "
-            "(dx/dout = %.4f = 1/p)\n", out.vec_data()[k] / x.vec_data()[k], dx.vec_data()[k] / dout.vec_data()[k]);
+        printf("  kept units: out/x = %.4f, dx/dout = %.4f (both 1/p)\n",
+            out.vec_data()[k] / x.vec_data()[k], dx.vec_data()[k] / dout.vec_data()[k]);
+        check(std::abs(out.vec_data()[k] / x.vec_data()[k] - 1 / 0.7) < 1e-12
+              && std::abs(dx.vec_data()[k] / dout.vec_data()[k] - 1 / 0.7) < 1e-12, "dropout scales by 1/p forward and backward");
+        TensorXd out2 = Layers::Forward::dropout(x, p, cache);   // same seed, same mask
+        check(Libs::rel_error(out2, out, 1e-8) == 0.0, "dropout: the same seed gives the same mask");
 
         // test mode: identity in both directions
         p["train_mode"] = false;
@@ -359,8 +357,10 @@ int main() {
         bool rm_ok = true;
         for (int j = 0; j < D; j++) rm_ok = rm_ok && std::abs(running_mean.vec_data()[j] - 0.1 * xm(j)) < 1e-10;
         check(rm_ok, "running_mean = momentum * running_mean + (1 - momentum) * batch mean");
-        std::cout << "  note: running_var after one step: " << running_var
-            << "  (it receives the batch mean; the batch variance is expected)\n";
+        TensorXd xv = (x - x.mean({0}, true)).square().mean({0});
+        bool rv_ok = true;
+        for (int j = 0; j < D; j++) rv_ok = rv_ok && std::abs(running_var.vec_data()[j] - 0.1 * xv(j)) < 1e-9;
+        check(rv_ok, "running_var = momentum * running_var + (1 - momentum) * batch variance");
 
         std::function<TensorXd(TensorXd &)> fx = [&](TensorXd & t) {
             return Layers::Forward::batchnorm(t, gamma, beta, p, cache); };
@@ -384,8 +384,8 @@ int main() {
         TensorXd x2(N, D);
         fill_normal(x2, -3.0, 2.0);
         TensorXd yt = Layers::Forward::batchnorm(x2, ones, zeros, p, cache);
-        std::cout << "  note: test-mode output mean " << yt.mean({0})
-            << "  (normalized with the batch statistics, not running_mean / running_var)\n";
+        TensorXd yref = (x2 - running_mean) / (running_var + 1e-5).sqrt();
+        check(Libs::rel_error(yt, yref, 1e-8) < 1e-12, "batchnorm test mode uses running_mean / running_var");
     }
 
     // ------------------------------------------------------------------------------------------
@@ -416,7 +416,7 @@ int main() {
         FullyConnected fc(hp);
         FullyConnected fc_late;
         fc_late.init(hp);   // the same, after default construction
-        ReLU relu(std::map<std::string, std::any>{});
+        ReLU relu({});                  // an empty hyper-parameter map
         ReLU relu_late;
         relu_late.init({});
         std::cout << fc.info() << relu.info();
@@ -429,11 +429,17 @@ int main() {
         fc.delegate(params, grads, names, 0);
         relu.delegate(params, grads, names, 1);
         check(params.size() == 2 && grads.size() == 4 && names.size() == 2, "delegate registers names");
+        // with bias = false the bias stays zero: it is not handed to the optimizer
+        FullyConnected fc_nb({{"input_dim", 6}, {"output_dim", 4}, {"bias", false}, {"weight_scale", 0.1}});
+        std::map<std::string, TensorXd *> nb_params, nb_grads;
+        std::vector<str_pair> nb_names;
+        fc_nb.delegate(nb_params, nb_grads, nb_names, 0);
+        check(nb_names.size() == 1 && nb_params["FC-b-0"]->sum().item() == 0.0, "FullyConnected bias = false");
         printf("  registered: %s / %s, %s / %s, gradients %zu\n", names[0].str1.c_str(), names[0].str2.c_str(),
             names[1].str1.c_str(), names[1].str2.c_str(), grads.size());
         double bsum = 0;
         for (double v : params["FC-b-0"]->vec_data()) bsum += std::abs(v);
-        printf("  note: FC-b after init with bias = true: sum |b| = %g (init draws FC-W twice, b stays 0)\n", bsum);
+        check(bsum == 0.0, "FullyConnected bias starts at zero");
         fill_normal(*params["FC-W-0"], 0.0, 0.5);
         fill_normal(*params["FC-b-0"]);
         fc.debug(false);   // debug(true) prints every parameter tensor

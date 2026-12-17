@@ -303,7 +303,7 @@ int main() {
         show("Unfold(2, stride 2) on (1, 1, 4, 4)", cols, {1, 4, 4});  // (N, C k k, L)
         // column 0 is the top-left 2x2 patch: 0 1 4 5 (rows of cols are strided by L = 4)
         check(at(cols, 0) == 0 && at(cols, 4) == 1 && at(cols, 8) == 4 && at(cols, 12) == 5, "Unfold first patch");
-        nn::Fold fold(nn::Ints{4, 4}, 2, 1, 0, 2);               // output size (4, 4), same window
+        nn::Fold fold(4, 2, 1, 0, 2);                             // output size 4 means (4, 4), as in torch
         Variable back = fold(cols);
         show("Fold(4, 2, stride 2) back", back, {1, 1, 4, 4});
         check(same_data(back.value(), ar({1, 1, 4, 4})), "Fold(Unfold(x)) == x for non-overlapping windows");

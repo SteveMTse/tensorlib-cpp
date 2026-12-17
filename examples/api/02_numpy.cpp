@@ -82,6 +82,7 @@ static void creation_matrices() {
     check(near(np::diag(a), {0, 5, 10}), "diag(a) extracts");
     check(near(np::diag(a, 1), {1, 6, 11}), "diag(a, 1)");
     check(near(np::diag(a, -1), {4, 9}), "diag(a, -1)");
+    check(np::diag(a, 7).vec_data().empty() && np::trace(a, 7) == 0, "diag(a, k) outside the matrix is empty");
 
     check(near(np::tri(3), {1, 0, 0, 1, 1, 0, 1, 1, 1}), "tri(3)");
     check(near(np::tri(2, 3, 1), {1, 1, 0, 1, 1, 1}), "tri(2, 3, k=1)");
@@ -292,11 +293,10 @@ static void math_misc() {
     section("Mathematical functions: miscellaneous (clip, maximum/minimum, fmax/fmin, copysign, nan_to_num)");
     check(near(np::clip(np::array({-5, 0.5, 5}), 0, 1), {0, 0.5, 1}), "clip");
     TensorXd x = np::array({1, NaN, 3}), y = np::array({2, 2, NaN});
-    // maximum / minimum use std::max / std::min: a NaN in the FIRST argument propagates, a NaN in the second
-    // is dropped (NumPy propagates both). Use fmax / fmin to ignore NaN on purpose.
+    // maximum / minimum propagate a NaN from either argument, as NumPy does; fmax / fmin ignore NaN
     TensorXd mx = np::maximum(x, y), mn = np::minimum(x, y);
-    check(mx.vec_data()[0] == 2 && std::isnan(mx.vec_data()[1]), "maximum");
-    check(mn.vec_data()[0] == 1 && std::isnan(mn.vec_data()[1]), "minimum");
+    check(mx.vec_data()[0] == 2 && std::isnan(mx.vec_data()[1]) && std::isnan(mx.vec_data()[2]), "maximum");
+    check(mn.vec_data()[0] == 1 && std::isnan(mn.vec_data()[1]) && std::isnan(mn.vec_data()[2]), "minimum");
     check(near(np::fmax(x, y), {2, 2, 3}), "fmax ignores NaN");
     check(near(np::fmin(x, y), {1, 2, 3}), "fmin ignores NaN");
     check(near(np::copysign(np::array({1, 2}), np::array({-0.0, 3})), {-1, 2}), "copysign");

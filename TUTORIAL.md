@@ -90,12 +90,12 @@ T4, A100, L4, H100 and B200 data-center cards.
 
 ### A. Prebuilt package (Windows, NVIDIA)
 
-1. Download `tensorlib-0.2.0-windows-x64-cuda13.zip` from the
+1. Download `tensorlib-0.2.1-windows-x64-cuda13.zip` from the
    [Releases page](https://github.com/SteveMTse/tensorlib-cpp/releases) and unzip it, for example into
-   `C:\libs`. This gives the folder `C:\libs\tensorlib-0.2.0-windows-x64-cuda13`:
+   `C:\libs`. This gives the folder `C:\libs\tensorlib-0.2.1-windows-x64-cuda13`:
 
    ```text
-   tensorlib-0.2.0-windows-x64-cuda13/
+   tensorlib-0.2.1-windows-x64-cuda13/
      include/tensorlib/     the headers (tensorlib.hpp and the rest)
      lib/tensorlib_gpu.lib  the CUDA backend, Release (/MD)
      lib/tensorlib_gpud.lib the CUDA backend, Debug (/MDd)
@@ -142,7 +142,7 @@ T4, A100, L4, H100 and B200 data-center cards.
    and build it from a "x64 Native Tools Command Prompt for VS 2022":
 
    ```bat
-   cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.2.0-windows-x64-cuda13
+   cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.2.1-windows-x64-cuda13
    cmake --build build --config Release
    build\Release\hello.exe
    ```
@@ -156,25 +156,25 @@ T4, A100, L4, H100 and B200 data-center cards.
 
    ```bat
    cl /std:c++20 /O2 /MD /EHsc /bigobj /permissive- /Zc:__cplusplus /Zc:preprocessor /utf-8 ^
-      /D_USE_MATH_DEFINES /DNOMINMAX /DTENSORLIB_CUDA /IC:\libs\tensorlib-0.2.0-windows-x64-cuda13\include\tensorlib ^
-      hello.cpp C:\libs\tensorlib-0.2.0-windows-x64-cuda13\lib\tensorlib_gpu.lib ^
+      /D_USE_MATH_DEFINES /DNOMINMAX /DTENSORLIB_CUDA /IC:\libs\tensorlib-0.2.1-windows-x64-cuda13\include\tensorlib ^
+      hello.cpp C:\libs\tensorlib-0.2.1-windows-x64-cuda13\lib\tensorlib_gpu.lib ^
       "%CUDA_PATH%\lib\x64\cudart.lib" "%CUDA_PATH%\lib\x64\cublas.lib"
    ```
 
 ### B. Headers only (any OS, CPU)
 
-Download `tensorlib-0.2.0-headers.zip` from the
+Download `tensorlib-0.2.1-headers.zip` from the
 [Releases page](https://github.com/SteveMTse/tensorlib-cpp/releases) (or clone the repository),
 unzip it and point the compiler at the folder that holds `tensorlib.hpp`. Nothing has to be
 built:
 
 ```bash
-g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.2.0-headers/include/tensorlib hello.cpp -o hello
+g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.2.1-headers/include/tensorlib hello.cpp -o hello
 ```
 
 ```bat
 cl /std:c++20 /O2 /EHsc /bigobj /permissive- /Zc:__cplusplus /Zc:preprocessor /utf-8 ^
-   /D_USE_MATH_DEFINES /DNOMINMAX /IC:\path\to\tensorlib-0.2.0-headers\include\tensorlib hello.cpp
+   /D_USE_MATH_DEFINES /DNOMINMAX /IC:\path\to\tensorlib-0.2.1-headers\include\tensorlib hello.cpp
 ```
 
 With CMake, `find_package(TensorLib)` works with this folder too (point `CMAKE_PREFIX_PATH` at it), with any
@@ -189,7 +189,7 @@ Any number of `.cpp` files of one program can include the headers: every functio
 
 For a GPU on Linux, macOS, an AMD card, or a CUDA version other than 13, compile the backend
 source from the headers package once, then link it into your program. Commands are run from the
-unzipped `tensorlib-0.2.0-headers` folder; `I=include/tensorlib`.
+unzipped `tensorlib-0.2.1-headers` folder; `I=include/tensorlib`.
 
 **NVIDIA, Linux** (CUDA Toolkit 12.x or 13.x; `nvidia-smi --query-gpu=compute_cap --format=csv`
 gives the architecture, e.g. 8.6 → `sm_86`):
@@ -387,6 +387,9 @@ TensorXd G = X.swapaxes(-1, -2) & X;      // (8,5,5): one Gram matrix per sample
 * `(B,1,M,K) & (H,K,N) -> (B,H,M,N)`
 * a 1-D operand is treated as a vector (the extra axis is dropped from the result)
 * `TensorXd::matmul(a, b)` is the same as `a & b`
+* `t.transpose(axes)` follows numpy: axis `i` of the result is axis `axes[i]` of `t`, so
+  a `(2, 3, 4)` tensor with `transpose({2, 0, 1})` becomes `(4, 2, 3)`. With no argument it
+  swaps the two axes of a matrix. (Before 0.2.1 it used the inverse permutation.)
 * `TensorXd::stack({t1, t2, ...}, axis)` builds a batch from equally shaped tensors
 
 ### Copies and moves
@@ -521,7 +524,7 @@ TensorXd centered = np::subtract(t, col_mean);              // broadcast
 TensorXd idx      = np::argmax(t, 1);                       // (3)
 TensorXd soft     = np::divide(np::exp(t), np::sum(np::exp(t), 1, true));
 
-np::random::seed(0);                                         // reproducible
+np::random::seed(0);                                         // reproducible, also seeds Tensor::randn
 TensorXd r = np::random::normal(0.0, 1.0, {1000});
 
 TensorXd s3 = np::einsum("bij,bkj->bik", X, X);              // (8,4,4): batched X X^T
@@ -700,6 +703,14 @@ are found automatically when the argument is a `Variable` (argument-dependent lo
 | no graph at all (inference, parameter updates) | `{ NoGrad guard; ... }`           |
 | reproducible randomness    | `ag::manual_seed(n)` (initialization, dropout, shuffling) |
 
+A seed gives the same numbers with every compiler. Since 0.2.1 the library draws its random
+values with its own uniform, normal, integer and shuffle routines on top of
+`std::mt19937_64`, which the C++ standard fully specifies. It no longer uses the
+`std::*_distribution` classes, whose output differs between GCC, Clang and MSVC. This applies
+to `ag::manual_seed`, `np::random::seed` (which also seeds `Tensor::randn`), `nn::init`,
+dropout, the `data::` samplers and loaders, and `nn::sample_token`. Normal draws go through
+`log`, `sqrt` and `cos`, so two compilers can still differ in the last bit.
+
 ```cpp
 {
     NoGrad no_grad;                 // nothing inside is recorded
@@ -780,6 +791,13 @@ f.grad(s);     // df/ds
 f.grad(q);     // df/dq
 ```
 
+`grad(v)` needs a leaf. Passing a constant or the result of an operation throws
+`std::invalid_argument`; check with `v.is_leaf()`. A value with `no_grad` set, from the
+`Double(value, true)` constructor or `set_no_grad(true)`, acts as a constant in every
+operation that uses it. `set_grad(vector)` sets a tangent by hand, which makes any value a
+variable. Each value stores one derivative per leaf created so far, so the cost grows with
+the number of leaves. That is fine for tens of leaves; for more, use `Variable`.
+
 It supports every operator and math function (`exp`, `log1p`, `tanh`, `erf`, `atan2`,
 `hypot`, ...), every activation (`relu`, `gelu`, `mish`, `softplus`, ...), the vector
 helpers `dot`, `softmax`, `log_softmax`, `logsumexp`, `norm` and `cosine_similarity`, and
@@ -850,7 +868,7 @@ mini-batches, validation, early stopping and the `train::fit` loop.
 | `num_parameters()`             | total number of scalars                              |
 | `train()` / `eval()` / `is_training()` | switches Dropout and BatchNorm behavior      |
 | `zero_grad()`                  | clears all parameter gradients                       |
-| `save(path)` / `load(path)`    | binary checkpoint (parameters and buffers)           |
+| `save(path)` / `load(path)`    | binary checkpoint (parameters and buffers); errors throw |
 | `state_dict()`                 | names and pointers to all tensors                    |
 | `load_state_dict(map, strict)` | copies tensors in by name; returns the missing and unexpected keys |
 | `named_buffers()`, `buffers()` | non-trainable tensors (BatchNorm's running statistics) |

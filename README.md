@@ -15,8 +15,8 @@ This repository holds the built packages and their documentation:
 
 | Download | For |
 |---|---|
-| `tensorlib-0.2.0-windows-x64-cuda13.zip` | Windows x64 with an NVIDIA GPU. Contains the headers, the CUDA backend as Release and Debug libraries, a CMake package, and test and example programs in `bin/` |
-| `tensorlib-0.2.0-headers.zip` | Any OS, CPU only. Contains the headers, the GPU backend sources and a CMake package |
+| `tensorlib-0.2.1-windows-x64-cuda13.zip` | Windows x64 with an NVIDIA GPU. Contains the headers, the CUDA backend as Release and Debug libraries, a CMake package, and test and example programs in `bin/` |
+| `tensorlib-0.2.1-headers.zip` | Any OS, CPU only. Contains the headers, the GPU backend sources and a CMake package |
 | `Tensor_benchmark.pdf` | Accuracy and speed against PyTorch, NumPy and SciPy on a Xeon CPU, an A100 and an RTX 4090 |
 | `SHA256SUMS.txt` | Checksums for the two zips |
 
@@ -30,7 +30,7 @@ This repository holds the built packages and their documentation:
 
 ## Install (Windows, NVIDIA)
 
-1. Unzip `tensorlib-0.2.0-windows-x64-cuda13.zip`, for example into `C:\libs`.
+1. Unzip `tensorlib-0.2.1-windows-x64-cuda13.zip`, for example into `C:\libs`.
 2. Install the [CUDA Toolkit 13.x](https://developer.nvidia.com/cuda-downloads) and keep its `bin\x64` folder on `PATH`.
 3. In your project:
 
@@ -61,7 +61,7 @@ int main() {
 ```
 
 ```bat
-cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.2.0-windows-x64-cuda13
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.2.1-windows-x64-cuda13
 cmake --build build --config Release
 build\Release\hello.exe
 ```
@@ -75,7 +75,7 @@ To check the install, run `bin\tests_device.exe`. It should end with `device: 33
 Point the compiler at `include/tensorlib` in the unzipped folder. Nothing needs to be built:
 
 ```bash
-g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.2.0-headers/include/tensorlib hello.cpp -o hello
+g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.2.1-headers/include/tensorlib hello.cpp -o hello
 ```
 
 `find_package(TensorLib)` also works with this folder.

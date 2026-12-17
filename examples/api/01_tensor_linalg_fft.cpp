@@ -252,9 +252,7 @@ int main() {
 
     // comparisons give 0/1 tensors of the same dtype (== uses a 1e-8 tolerance for floats)
     TensorXd gt = A > 3.0, ge = A >= 3.0, lt = A < 3.0, le = A <= 3.0, eqs = A == 3.0;
-    // (A == A with two non-const tensors is ambiguous in C++20 because the comparison operators are
-    //  non-const members: GCC warns, MSVC rejects it. Calling the member directly avoids that.)
-    TensorXd eqt = A.operator==(A), gtt = A > row, ltt = A < row, get = A >= A, let = A <= A;
+    TensorXd eqt = A == A, gtt = A > row, ltt = A < row, get = A >= A, let = A <= A;
     check(gt.sum().item() == 3 && ge.sum().item() == 4 && lt.sum().item() == 2 && le.sum().item() == 3, "cmp scalar");
     check(eqs.sum().item() == 1 && eqt.sum().item() == 6, "== scalar and tensor");
     check(gtt.sum().item() == 0 && ltt.sum().item() == 6 && get.sum().item() == 6 && let.sum().item() == 6,
@@ -300,12 +298,12 @@ int main() {
     check(Mt.shape() == std::vector<int>({3, 2}) && Mt(2, 1) == 6.0, "transpose");
     TensorXd T3(2, 3, 4);
     T3.arange(24);
-    // Tensor::transpose(p) sends input axis i to position p[i]. This is the INVERSE of numpy's
-    // convention (result axis i = input axis p[i]), which np::transpose follows; both agree for
-    // 2-D tensors and for swaps. Here axis 0 -> 2, axis 1 -> 0, axis 2 -> 1: (2, 3, 4) -> (3, 4, 2).
+    // Tensor::transpose(axes) follows numpy: axis i of the result is axis axes[i] of the input.
+    // Here (2, 3, 4) -> (4, 2, 3), and T3p(k, i, j) == T3(i, j, k).
     TensorXd T3p = T3.transpose({2, 0, 1});
-    check(T3p.shape() == std::vector<int>({3, 4, 2}) && T3p(0, 0, 1) == T3(1, 0, 0), "transpose with a permutation");
-    check(close(T3p, np::transpose(T3, {1, 2, 0})), "Tensor::transpose(p) = np::transpose(inverse of p)");
+    check(T3p.shape() == std::vector<int>({4, 2, 3}) && T3p(1, 0, 0) == T3(0, 0, 1) && T3p(3, 1, 2) == T3(1, 2, 3),
+          "transpose with a permutation");
+    check(close(T3p, np::transpose(T3, {2, 0, 1})), "Tensor::transpose(axes) = np::transpose(axes)");
     TensorXd T3s = T3.swapaxes(-1, -2);                          // (2, 4, 3)
     check(T3s.shape() == std::vector<int>({2, 4, 3}), "swapaxes");
 
@@ -337,6 +335,8 @@ int main() {
     TensorXd L(4, 5);
     L.arange(20);
     TensorXd sl = L.slice(Math::Range(1, 3), 2);                 // rows 1..2, column 2 -> (2, 1)
+    TensorXd slc = L.slice(Math::Range(0, 3, 2));                // rows 0 and 2: ceil(3 / 2) = 2 rows
+    check(slc.shape()[0] == 2 && slc(1, 0) == L(2, 0), "slice with a step that does not divide the length");
     TensorXd slv = L.slice(std::vector<Math::Range>{Math::Range(0, 4, 2), Math::Range(-2, Math::Range::end)});
     std::cout << "L.slice(Range(1,3), 2):\n" << sl;
     check(sl.shape() == std::vector<int>({2, 1}) && sl(1, 0) == 12.0, "slice (variadic)");
@@ -702,11 +702,13 @@ int main() {
     TensorXd bt({1, 2, 3, 4, 5, 6}, {2, 3});                     // b: (2, 3)
     TensorXd xt6 = linalg::tensorsolve(W236, bt);                // x: (6), tensordot(a, x, 1) = b
     check(xt6.shape() == std::vector<int>({6}) && close(linalg::tensordot(W236, xt6, 1), bt), "tensorsolve");
-    // `axes` lists axes of a that are moved to the end first. (Only permutations that are their own
-    // inverse work at the moment, as tensorsolve permutes with Tensor::transpose: see the report.)
+    // `axes` lists axes of a that are moved to the end first
     TensorXd W263 = W236.swapaxes(1, 2);                         // (2, 6, 3)
     TensorXd xt6c = linalg::tensorsolve(W263, bt, {1});          // axis 1 moved to the end: (2, 3, 6) again
     check(close(xt6c, xt6), "tensorsolve with axes");
+    TensorXd W623 = W236.transpose({2, 0, 1});                   // (6, 2, 3): a 3-cycle, not a swap
+    TensorXd xt6d = linalg::tensorsolve(W623, bt, {0});          // axis 0 moved to the end: (2, 3, 6) again
+    check(close(xt6d, xt6), "tensorsolve with a cyclic axes move");
     TensorXd W6x = W6;
     W6x.reshape(6, 2, 3);
     TensorXd W6inv = linalg::tensorinv(W6x, 1);                  // shape a.shape[1:] + a.shape[:1] = (2, 3, 6)
