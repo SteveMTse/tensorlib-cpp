@@ -2,18 +2,21 @@
 
 Prebuilt packages, tutorial and benchmarks for **TensorLib** (Tensor), a header-only C++20 library for NumPy-style n-dimensional arrays,
 `numpy.linalg`, FFTs, reverse-mode automatic differentiation, PyTorch-style layers and optimizers,
-and an optional NVIDIA GPU backend (cuBLAS).
+and an optional GPU backend (CUDA with cuBLAS; AMD ROCm and Apple Metal from source) that runs
+tensors, autodiff, linear, convolution, pooling, normalization, attention and RNN/LSTM/GRU layers,
+and optimizers on the GPU.
 
 This repository holds the built packages and their documentation:
 
 - **Downloads:** the [Releases page](https://github.com/SteveMTse/tensorlib-cpp/releases/latest)
 - **[Tutorial](TUTORIAL.md):** an installation guide, then the whole API with examples ([example sources](examples/))
+- **[API examples](examples/api/):** eleven programs that together use every public function, method and class, each checking its results
 - **[Benchmark paper](paper/Tensor_benchmark.pdf):** accuracy and speed against PyTorch, NumPy and SciPy on a Xeon CPU, an NVIDIA A100 and an RTX 4090, plus two language models trained with the library
 
 | Download | For |
 |---|---|
-| `tensorlib-0.1.0-windows-x64-cuda13.zip` | Windows x64 with an NVIDIA GPU. Contains the headers, the CUDA backend as Release and Debug libraries, a CMake package, and test and example programs in `bin/` |
-| `tensorlib-0.1.0-headers.zip` | Any OS, CPU only. Contains the headers, the GPU backend sources and a CMake package |
+| `tensorlib-0.2.0-windows-x64-cuda13.zip` | Windows x64 with an NVIDIA GPU. Contains the headers, the CUDA backend as Release and Debug libraries, a CMake package, and test and example programs in `bin/` |
+| `tensorlib-0.2.0-headers.zip` | Any OS, CPU only. Contains the headers, the GPU backend sources and a CMake package |
 | `Tensor_benchmark.pdf` | Accuracy and speed against PyTorch, NumPy and SciPy on a Xeon CPU, an A100 and an RTX 4090 |
 | `SHA256SUMS.txt` | Checksums for the two zips |
 
@@ -27,14 +30,14 @@ This repository holds the built packages and their documentation:
 
 ## Install (Windows, NVIDIA)
 
-1. Unzip `tensorlib-0.1.0-windows-x64-cuda13.zip`, for example into `C:\libs`.
+1. Unzip `tensorlib-0.2.0-windows-x64-cuda13.zip`, for example into `C:\libs`.
 2. Install the [CUDA Toolkit 13.x](https://developer.nvidia.com/cuda-downloads) and keep its `bin\x64` folder on `PATH`.
 3. In your project:
 
 ```cmake
 cmake_minimum_required(VERSION 3.18)
 project(hello LANGUAGES CXX)
-find_package(TensorLib 0.1 REQUIRED)
+find_package(TensorLib 0.2 REQUIRED)
 add_executable(hello hello.cpp)
 target_link_libraries(hello PRIVATE TensorLib::tensorlib)
 ```
@@ -58,26 +61,24 @@ int main() {
 ```
 
 ```bat
-cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.1.0-windows-x64-cuda13
+cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.2.0-windows-x64-cuda13
 cmake --build build --config Release
 build\Release\hello.exe
 ```
 
 A Debug build automatically uses the Debug library, `tensorlib_gpud.lib`.
 
-To check the install, run `bin\tests_device.exe`. It should end with `device: 270/270 checks passed`.
+To check the install, run `bin\tests_device.exe`. It should end with `device: 339/339 checks passed`.
 
 ## Install (headers only, any OS)
 
 Point the compiler at `include/tensorlib` in the unzipped folder. Nothing needs to be built:
 
 ```bash
-g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.1.0-headers/include/tensorlib hello.cpp -o hello
+g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.2.0-headers/include/tensorlib hello.cpp -o hello
 ```
 
 `find_package(TensorLib)` also works with this folder.
-
-Include the headers from only one `.cpp` file per program. A few functions are not `inline`, so including them from two files gives duplicate symbols.
 
 Building a GPU backend yourself (Linux, AMD, Apple, other CUDA versions) and troubleshooting: see the
 [installation guide](TUTORIAL.md#installation-guide).

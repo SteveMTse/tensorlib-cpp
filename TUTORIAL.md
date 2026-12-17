@@ -18,6 +18,26 @@ prints. The end-to-end language-model example in section 15 is
 > guide below instead: the packages contain everything needed to build and run programs, and
 > the prebuilt `tests_device` and `tests_cuda` programs run the GPU test suites.
 
+[`examples/api/`](examples/api) has one program per area of the library that together use
+every public function, method and class, each with its result checked:
+
+| Program | Covers |
+|---|---|
+| `01_tensor_linalg_fft.cpp` | `Tensor` and its dtypes, indexing and views, `np::linalg`, `np::fft` |
+| `02_numpy.cpp` | every `np::` function and `np::random` |
+| `03_autograd.cpp` | `Variable` and every differentiable `ag::` function, with finite-difference checks |
+| `04_double.cpp` | `Double` (scalar automatic differentiation), `VariableMath`, `VariableMath::Loss` |
+| `05_layers.cpp` | the `nn::` layer catalog: convolutions, pooling, padding, normalization, RNNs, transformers, losses |
+| `06_module.cpp` | `nn::Module`, hooks, `state_dict`, the core layers and activations, `nn::init` |
+| `07_nn_utils_llm.cpp` | `nn::utils` (clipping, packing, parametrizations) and the LLM blocks |
+| `08_optim_data_metrics_train.cpp` | optimizers, LR schedulers, `data::`, `metrics::`, `train::` |
+| `09_device.cpp` | `DeviceTensor`, `cu::nn`, `cu::optim`, memory, precision, `float32.hpp` |
+| `10_device_layers.cpp` | convolutions, pooling, normalization, attention and RNNs on the GPU |
+| `11_legacy.cpp` | the older `Layer` / `Network` API of `layers.hpp`, `functions.hpp`, `network.hpp` |
+
+Build one like any program (see the installation guide below); each prints `N/N checks passed`.
+The packages also carry them, in `share/doc/tensorlib/examples/api`.
+
 **Contents**
 
 0. [Installation guide](#installation-guide)
@@ -70,12 +90,12 @@ T4, A100, L4, H100 and B200 data-center cards.
 
 ### A. Prebuilt package (Windows, NVIDIA)
 
-1. Download `tensorlib-0.1.0-windows-x64-cuda13.zip` from the
+1. Download `tensorlib-0.2.0-windows-x64-cuda13.zip` from the
    [Releases page](https://github.com/SteveMTse/tensorlib-cpp/releases) and unzip it, for example into
-   `C:\libs`. This gives the folder `C:\libs\tensorlib-0.1.0-windows-x64-cuda13`:
+   `C:\libs`. This gives the folder `C:\libs\tensorlib-0.2.0-windows-x64-cuda13`:
 
    ```text
-   tensorlib-0.1.0-windows-x64-cuda13/
+   tensorlib-0.2.0-windows-x64-cuda13/
      include/tensorlib/     the headers (tensorlib.hpp and the rest)
      lib/tensorlib_gpu.lib  the CUDA backend, Release (/MD)
      lib/tensorlib_gpud.lib the CUDA backend, Debug (/MDd)
@@ -95,7 +115,7 @@ T4, A100, L4, H100 and B200 data-center cards.
    # CMakeLists.txt
    cmake_minimum_required(VERSION 3.18)
    project(hello LANGUAGES CXX)
-   find_package(TensorLib 0.1 REQUIRED)
+   find_package(TensorLib 0.2 REQUIRED)
    add_executable(hello hello.cpp)
    target_link_libraries(hello PRIVATE TensorLib::tensorlib)
    ```
@@ -122,7 +142,7 @@ T4, A100, L4, H100 and B200 data-center cards.
    and build it from a "x64 Native Tools Command Prompt for VS 2022":
 
    ```bat
-   cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.1.0-windows-x64-cuda13
+   cmake -S . -B build -DCMAKE_PREFIX_PATH=C:\libs\tensorlib-0.2.0-windows-x64-cuda13
    cmake --build build --config Release
    build\Release\hello.exe
    ```
@@ -136,25 +156,25 @@ T4, A100, L4, H100 and B200 data-center cards.
 
    ```bat
    cl /std:c++20 /O2 /MD /EHsc /bigobj /permissive- /Zc:__cplusplus /Zc:preprocessor /utf-8 ^
-      /D_USE_MATH_DEFINES /DNOMINMAX /DTENSORLIB_CUDA /IC:\libs\tensorlib-0.1.0-windows-x64-cuda13\include\tensorlib ^
-      hello.cpp C:\libs\tensorlib-0.1.0-windows-x64-cuda13\lib\tensorlib_gpu.lib ^
+      /D_USE_MATH_DEFINES /DNOMINMAX /DTENSORLIB_CUDA /IC:\libs\tensorlib-0.2.0-windows-x64-cuda13\include\tensorlib ^
+      hello.cpp C:\libs\tensorlib-0.2.0-windows-x64-cuda13\lib\tensorlib_gpu.lib ^
       "%CUDA_PATH%\lib\x64\cudart.lib" "%CUDA_PATH%\lib\x64\cublas.lib"
    ```
 
 ### B. Headers only (any OS, CPU)
 
-Download `tensorlib-0.1.0-headers.zip` from the
+Download `tensorlib-0.2.0-headers.zip` from the
 [Releases page](https://github.com/SteveMTse/tensorlib-cpp/releases) (or clone the repository),
 unzip it and point the compiler at the folder that holds `tensorlib.hpp`. Nothing has to be
 built:
 
 ```bash
-g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.1.0-headers/include/tensorlib hello.cpp -o hello
+g++ -std=c++20 -O3 -march=native -fopenmp -I/path/to/tensorlib-0.2.0-headers/include/tensorlib hello.cpp -o hello
 ```
 
 ```bat
 cl /std:c++20 /O2 /EHsc /bigobj /permissive- /Zc:__cplusplus /Zc:preprocessor /utf-8 ^
-   /D_USE_MATH_DEFINES /DNOMINMAX /IC:\path\to\tensorlib-0.1.0-headers\include\tensorlib hello.cpp
+   /D_USE_MATH_DEFINES /DNOMINMAX /IC:\path\to\tensorlib-0.2.0-headers\include\tensorlib hello.cpp
 ```
 
 With CMake, `find_package(TensorLib)` works with this folder too (point `CMAKE_PREFIX_PATH` at it), with any
@@ -163,14 +183,13 @@ compiler; it gives the CPU-only library, so add OpenMP yourself for multi-thread
 
 The zip also holds `cuda_backend.cu` and `metal_backend.cpp`, so you can add a GPU backend
 later (see [C](#c-headers-package-with-a-gpu-backend-you-build)).
-Include the headers from one `.cpp` file per program: a few functions in `basic_math.hpp`
-are not `inline`, so including them from two files of one program gives duplicate symbols.
+Any number of `.cpp` files of one program can include the headers: every function in them is `inline`.
 
 ### C. Headers package with a GPU backend you build
 
 For a GPU on Linux, macOS, an AMD card, or a CUDA version other than 13, compile the backend
 source from the headers package once, then link it into your program. Commands are run from the
-unzipped `tensorlib-0.1.0-headers` folder; `I=include/tensorlib`.
+unzipped `tensorlib-0.2.0-headers` folder; `I=include/tensorlib`.
 
 **NVIDIA, Linux** (CUDA Toolkit 12.x or 13.x; `nvidia-smi --query-gpu=compute_cap --format=csv`
 gives the architecture, e.g. 8.6 → `sm_86`):
@@ -184,7 +203,7 @@ g++ -std=c++20 -O3 -march=native -fopenmp -DTENSORLIB_CUDA -I$I hello.cpp cuda_b
 
 If nvcc rejects your default g++, add `-ccbin g++-12` (or another version it accepts).
 
-**NVIDIA, Windows** (x64 Native Tools Command Prompt for VS 2022; any CUDA 12.x or 13.x; replace sm_86`nwith your card's architecture as above, e.g. sm_80 for an A100):
+**NVIDIA, Windows** (x64 Native Tools Command Prompt for VS 2022; any CUDA 12.x or 13.x):
 
 ```bat
 set I=include\tensorlib
@@ -239,7 +258,6 @@ commands are the ones the library's own build uses, but they were not run for th
 | `cublas64_13.dll was not found` | add `%CUDA_PATH%\bin\x64` (CUDA 13) to `PATH` |
 | `LNK2038: mismatch detected for 'RuntimeLibrary'` | build your program with the default `/MD` (Release) or `/MDd` (Debug) runtime |
 | `fatal error C1128: number of sections exceeded` | compile with `/bigobj` (CMake adds it) |
-| duplicate symbols when linking | include the headers from one `.cpp` file per program |
 | `on GPU: 0` on a GPU machine | check `nvidia-smi`, the driver version (CUDA 13 needs driver 580+), and that `TENSORLIB_BACKEND` is not set |
 
 ---
@@ -1777,10 +1795,23 @@ differentiable: `+ - * /` (broadcasting, up to 8 dimensions) and with scalars, `
 AMD), `transpose` of the last two axes, `reshape`, and `mse_loss`, `cross_entropy` (class
 labels or probabilities), `linear`, `layer_norm`, `dropout`.
 
+Shape operations, also differentiable: `permute`, `swapaxes`, `unsqueeze`, `squeeze`,
+`narrow`, `slice`, `cat`, `stack`, `chunk`, `pad` (constant), and `unfold` / `fold`
+(im2col and its adjoint). On top of them: `conv` / `conv1d` / `conv2d` / `conv3d` (groups,
+stride, padding, dilation) and `conv_transpose`, computed as im2col plus one matrix product
+per group; `max_pool`, `avg_pool` (with or without counting the padding), `global_avg_pool`;
+`batch_norm` (running statistics updated on the GPU), `group_norm`, `rms_norm`;
+`embedding`; `causal_mask` and `scaled_dot_product_attention` (mask or `is_causal`).
+
 `cu::nn` has `Linear`, `LayerNorm`, `Dropout`, `ReLU`, `GELU`, `SiLU`, `Tanh`, `Sigmoid`,
-`Identity`, `Flatten` and `Sequential`; `cu::optim` has `SGD` (momentum, Nesterov, weight
-decay), `Adam` (with AMSGrad) and `AdamW`. A host model built from these layers moves to
-the GPU and back:
+`Identity`, `Flatten` and `Sequential`, and the layers built on the operations above:
+`Conv1d/2d/3d`, `ConvTranspose1d/2d/3d`, `MaxPool1d/2d/3d`, `AvgPool1d/2d/3d`,
+`GlobalAvgPool2d`, `BatchNorm` (`1d/2d/3d`), `GroupNorm`, `RMSNorm`, `Embedding`,
+`MultiheadAttention`, `FeedForward`, `TransformerBlock`, and `RNN`, `LSTM`, `GRU`
+(multi-layer, bidirectional, initial states, `h_n` / `c_n`). Each takes the host layer it
+copies or the host layer's constructor arguments. `cu::optim` has `SGD` (momentum,
+Nesterov, weight decay), `Adam` (with AMSGrad) and `AdamW`. A host model built from these
+layers moves to the GPU and back:
 
 ```cpp
 nn::Sequential host; host.add<nn::Linear>(784, 128).add<nn::ReLU>().add<nn::Linear>(128, 10);
@@ -1792,6 +1823,22 @@ for (...) {
 }
 cu::nn::copy_to_host(*model, host);                    // trained weights back into the host model
 ```
+
+A convolutional network works the same way; `copy_to_host` also copies the BatchNorm
+running statistics:
+
+```cpp
+nn::Sequential cnn;
+cnn.add<nn::Conv2d>(1, 16, 3, 1, 1).add<nn::BatchNorm2d>(16).add<nn::ReLU>().add<nn::MaxPool2d>(2)
+   .add<nn::Conv2d>(16, 32, 3, 1, 1).add<nn::ReLU>().add<nn::GlobalAvgPool2d>().add<nn::Linear>(32, 10);
+auto gpu_cnn = cu::nn::to_device(cnn);                 // images (N, 1, H, W) as a DeviceTensor
+```
+
+On the GPU these are not available yet and run on the host only: padding modes other than
+zeros, `ceil_mode`, adaptive and fractional pooling, `interpolate`, LSTM `proj_size` and
+packed sequences, `EmbeddingBag`, the losses other than `mse_loss` and `cross_entropy`,
+the `nn::Transformer` encoder/decoder classes and the LLM blocks of section 8.
+`examples/api/10_device_layers.cpp` shows every device layer next to its host twin.
 
 Where the data lives is decided when a `DeviceTensor` is created: in GPU memory in a build
 with a GPU backend and a usable GPU, otherwise in host memory, where the same operations
@@ -1943,12 +1990,15 @@ Every function takes stacks of matrices and any dtype.
 
 ### Not covered
 
-* Autodiff and the layers run in float64 and, with `float32.hpp`, in float32. Integer and
-  complex dtypes have the array API, `np::linalg` and `np::fft`, but no gradients.
+* Autodiff and the layers run in float64 and, with `float32.hpp`, in float32.
+  * Integer tensors have no gradients, as in PyTorch: a derivative needs values that can
+    change by small amounts. Convert first (`x.astype<double>()`) to differentiate
+    through integer data; integer labels and indices are passed as they are.
+  * Complex tensors have the array API, `np::linalg` and `np::fft`, but no gradients. To
+    differentiate a function of complex numbers, write it in terms of the real and
+    imaginary parts (two float64 `Variable`s). For a real loss L, the complex number
+    dL/d(Re z) + i dL/d(Im z) is what PyTorch stores in `z.grad`.
 * On a GPU, `DeviceTensor` covers the operations, layers and optimizers listed in
-  [section 16](#16-running-on-gpus-nvidia-amd-and-apple); the rest of the layer catalog
-  (convolutions, RNNs, attention, ...) runs on the host, with matrix products offloaded to
-  the GPU on NVIDIA and AMD.
-* Include the headers from one source file per program: some functions in
-  `basic_math.hpp` are not marked `inline`, so a second `.cpp` file that includes them
-  gives duplicate-symbol errors when linking.
+  [section 16](#16-running-on-gpus-nvidia-amd-and-apple), including convolutions,
+  pooling, normalization, attention and RNNs. The layers listed there as host-only run
+  on the CPU, with matrix products offloaded to the GPU on NVIDIA and AMD.
