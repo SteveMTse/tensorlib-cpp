@@ -1,5 +1,11 @@
 # TensorLib — header-only C++ tensor, autodiff and neural-network library with CUDA
 
+[![Release](https://img.shields.io/github/v/release/SteveMTse/tensorlib-cpp?label=release)](https://github.com/SteveMTse/tensorlib-cpp/releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
+[![CUDA 13](https://img.shields.io/badge/CUDA-13-76b900)](#requirements)
+[![C++20](https://img.shields.io/badge/C%2B%2B-20%20header--only-00599c)](TUTORIAL.md)
+[![Paper](https://img.shields.io/badge/paper-benchmark-b31b1b)](paper/Tensor_benchmark.pdf)
+
 Prebuilt packages, tutorial and benchmarks for **TensorLib** (Tensor), a header-only C++20 library for NumPy-style n-dimensional arrays,
 `numpy.linalg`, FFTs, reverse-mode automatic differentiation, PyTorch-style layers and optimizers,
 and an optional GPU backend (CUDA with cuBLAS; AMD ROCm and Apple Metal from source) that runs
